@@ -87,23 +87,11 @@ fs.writeFileSync(
 );
 console.log('✓ surum.json güncellendi');
 
-// 4. sw.js güncelle
-const swPath = path.join(ROOT_DIR, 'sw.js');
-if (fs.existsSync(swPath)) {
-  let swIcerik = fs.readFileSync(swPath, 'utf-8');
-  swIcerik = swIcerik.replace(
-    /const ONBELLEK = ["'][^"']+["'];/,
-    `const ONBELLEK = "tentiforapp-${karma}";`
-  );
-  swIcerik = swIcerik.replace(/((?:js|css)\/(?!style\.css\?v=|engine\/101-v61-universe\.js\?v=)[^"'\s?]+\?v=)[^"'&\s]+/g, `$1${karma}`);
-  fs.writeFileSync(swPath, swIcerik, 'utf-8');
-  console.log(`✓ sw.js önbellek anahtarı güncellendi (tentiforapp-${karma})`);
-}
-
-// 4.1 index.html meta etiketlerini güncelle (Sonsuz güncelle döngüsünü bitirir)
+// 4. index.html meta etiketlerini ve varlık sürümlerini önce güncelle
 const indexPath = path.join(ROOT_DIR, 'index.html');
+let indexIcerik = '';
 if (fs.existsSync(indexPath)) {
-  let indexIcerik = fs.readFileSync(indexPath, 'utf-8');
+  indexIcerik = fs.readFileSync(indexPath, 'utf-8');
   indexIcerik = indexIcerik.replace(
     /<meta name="tentifor-paket" content="[^"]*">/,
     `<meta name="tentifor-paket" content="${karma}">`
@@ -114,11 +102,61 @@ if (fs.existsSync(indexPath)) {
       `<meta name="tentifor-surum" content="${veri.surum || '4.6.1'}">`
     );
   }
-  indexIcerik = indexIcerik.replace(/((?:js|css)\/(?!style\.css\?v=|engine\/101-v61-universe\.js\?v=)[^"'\s?]+\?v=)[^"'&\s]+/g, `$1${karma}`);
+  indexIcerik = indexIcerik.replace(
+    /((?:js|css)\/(?!style\.css\?v=|engine\/101-v61-universe\.js\?v=)[^"'\s?]+\?v=)[^"'&\s]+/g,
+    `$1${karma}`
+  );
   indexIcerik = indexIcerik.replace(/js\/engine\/101-v61-universe\.js\?v=[^"']+/g, 'js/engine/101-v61-universe.js?v=612');
   indexIcerik = indexIcerik.replace(/css\/style\.css\?v=[^"']+/g, 'css/style.css?v=be2f302c44ec');
   fs.writeFileSync(indexPath, indexIcerik, 'utf-8');
   console.log(`✓ index.html meta paketi güncellendi (${karma})`);
+}
+
+// 4.1 sw.js önbellek anahtarını ve ILK precache listesini index.html'den otomatik üret
+const swPath = path.join(ROOT_DIR, 'sw.js');
+if (fs.existsSync(swPath)) {
+  let swIcerik = fs.readFileSync(swPath, 'utf-8');
+  swIcerik = swIcerik.replace(
+    /const ONBELLEK = ["'][^"']+["'];/,
+    `const ONBELLEK = "tentiforapp-${karma}";`
+  );
+
+  const mevcutDegisiklik = swIcerik.match(/"(veri-degisiklik\.json(?:\?v=[^"]+)?)"/)?.[1];
+  const degisiklikDosya = veri?.__parcalar?.degisiklik?.dosya || mevcutDegisiklik || 'veri-degisiklik.json';
+
+  const temelVarliklar = [
+    './',
+    'index.html',
+    'veri.json',
+    degisiklikDosya,
+    'manifest.webmanifest',
+    'ikon/ikon-192.png',
+    'yazitipi/karla-normal-400-latin.woff2',
+    'evrenler/fornek-eterya.json'
+  ];
+
+  const htmlVarliklari = [];
+  if (indexIcerik) {
+    for (const m of indexIcerik.matchAll(/<link[^>]+href=["'](css\/[^"']+)["']/gi)) {
+      htmlVarliklari.push(m[1]);
+    }
+    for (const m of indexIcerik.matchAll(/<script[^>]+src=["'](js\/[^"']+)["']/gi)) {
+      htmlVarliklari.push(m[1]);
+    }
+  }
+
+  const ilkListesi = [...new Set([...temelVarliklar, ...htmlVarliklari])];
+  if (!/const ILK = \[[\s\S]*?\];/.test(swIcerik)) {
+    console.error('❌ sw.js içinde "const ILK = [...];" tanımı bulunamadı!');
+    process.exit(1);
+  }
+  swIcerik = swIcerik.replace(
+    /const ILK = \[[\s\S]*?\];/,
+    `const ILK = ${JSON.stringify(ilkListesi)};`
+  );
+
+  fs.writeFileSync(swPath, swIcerik, 'utf-8');
+  console.log(`✓ sw.js güncellendi (tentiforapp-${karma}, ${ilkListesi.length} precache varlığı)`);
 }
 
 // 5. Capacitor kabuk için www dizinini senkronize et
