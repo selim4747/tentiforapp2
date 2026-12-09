@@ -86,11 +86,12 @@ const server = http.createServer((req, res) => {
     }
 
     // Caching headers
-    if (ext === '.apk' || ext === '.html' || pathname === '/sw.js' || pathname.endsWith('.json')) {
-      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
-    } else {
-      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    }
+  const isProd = process.env.NODE_ENV === 'production';
+  if (!isProd || ext === '.apk' || ext === '.html' || pathname === '/sw.js' || pathname.endsWith('.json') || !reqUrl.searchParams.has('v')) {
+    res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+  } else {
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  }
 
     if (req.method === 'HEAD') {
       res.writeHead(200, { 'Content-Type': contentType });
