@@ -195,6 +195,35 @@ if (fs.existsSync(path.dirname(wwwDir))) {
   console.log('✓ uygulama/kabuk/www yerel APK varlıkları güncellendi');
 }
 
+// 5.1 APK metadata dosyasını (apk.json) gerçek tentiforapp.apk ile senkronize et
+const apkDosya = path.join(ROOT_DIR, 'uygulama', 'indir', 'tentiforapp.apk');
+const apkJsonDosya = path.join(ROOT_DIR, 'uygulama', 'indir', 'apk.json');
+if (fs.existsSync(apkDosya)) {
+  const apkTampon = fs.readFileSync(apkDosya);
+  const apkBoyut = apkTampon.length;
+  const apkSha256 = crypto.createHash('sha256').update(apkTampon).digest('hex');
+  const apkKod = apkSha256.slice(0, 12);
+  let eskiApk = {};
+  try { eskiApk = JSON.parse(fs.readFileSync(apkJsonDosya, 'utf-8')); } catch {}
+  const ayniApk = eskiApk.sha256 === apkSha256 && eskiApk.surum === canonicalVersion;
+  const simdiIso = new Date().toISOString();
+  const yeniApkMeta = {
+    kod: apkKod,
+    surum: canonicalVersion,
+    boyut: apkBoyut,
+    tarih: ayniApk && eskiApk.tarih ? eskiApk.tarih : simdiIso,
+    not: `TentiforApp ${canonicalVersion}: güncel Tentiforverse arşivi ve Android kabuğu.`,
+    sha256: apkSha256,
+    version: canonicalVersion,
+    size: apkBoyut,
+    sizeBytes: apkBoyut,
+    updatedAt: ayniApk && eskiApk.updatedAt ? eskiApk.updatedAt : simdiIso,
+    notes: `TentiforApp ${canonicalVersion} Android APK.`
+  };
+  fs.writeFileSync(apkJsonDosya, JSON.stringify(yeniApkMeta, null, 2) + '\n', 'utf-8');
+  console.log(`✓ apk.json güncellendi (${canonicalVersion}, ${apkBoyut} bayt, ${apkKod})`);
+}
+
 // 6. Cloudflare Pages uyumluluğu için dist dizinini senkronize et
 const distDir = path.join(ROOT_DIR, 'dist');
 fs.rmSync(distDir, { recursive: true, force: true });

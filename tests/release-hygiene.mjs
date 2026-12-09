@@ -136,3 +136,18 @@ for (const varlik of swIlk) {
   }
 }
 console.log(`Precache sync: PASS (${htmlYerelVarliklar.size} yerel CSS/JS varlığı sw.js ile birebir eşleşiyor)`);
+
+// Faz 1.3: uygulama/indir/tentiforapp.apk ile apk.json sürüm, boyut ve SHA-256 uyumu.
+const apkPath = path.join(root, 'uygulama/indir/tentiforapp.apk');
+const apkMetaPath = path.join(root, 'uygulama/indir/apk.json');
+if (fs.existsSync(apkPath) && fs.existsSync(apkMetaPath)) {
+  const apkBuf = fs.readFileSync(apkPath);
+  const apkMeta = readJson('uygulama/indir/apk.json');
+  const realSha = crypto.createHash('sha256').update(apkBuf).digest('hex');
+  assert.equal(apkMeta.surum, pkg.version, 'apk.json surum package.json ile eşleşmeli');
+  assert.equal(apkMeta.version, pkg.version, 'apk.json version package.json ile eşleşmeli');
+  assert.equal(apkMeta.boyut, apkBuf.length, 'apk.json boyut gerçek APK boyutuyla eşleşmeli');
+  assert.equal(apkMeta.sizeBytes, apkBuf.length, 'apk.json sizeBytes gerçek APK boyutuyla eşleşmeli');
+  assert.equal(apkMeta.sha256, realSha, 'apk.json sha256 gerçek APK özetiyle eşleşmeli');
+  console.log(`APK metadata sync: PASS (${pkg.version}, ${apkBuf.length} bayt)`);
+}
