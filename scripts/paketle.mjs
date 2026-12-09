@@ -61,7 +61,7 @@ function hashGirdisi(relative) {
   if (relative === 'index.html') {
     content = Buffer.from(content.toString('utf8')
       .replace(/<meta name="tentifor-paket" content="[^"]*">/, '<meta name="tentifor-paket" content="<paket>">')
-      .replace(/((?:js|css)\/(?!style\.css\?v=|engine\/101-v61-universe\.js\?v=)[^"'\s?]+\?v=)[^"'&\s]+/g, '$1<paket>'));
+      .replace(/((?:js|css)\/[^"'\s?]+\?v=)[^"'&\s]+/g, '$1<paket>'));
   }
   paketHash.update(relative).update('\0').update(content).update('\0');
 }
