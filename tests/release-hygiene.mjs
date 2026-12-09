@@ -114,3 +114,25 @@ if (veriMeta.__parcalar?.degisiklik) {
 } else {
   console.log('Partition metadata: not configured; optional check skipped');
 }
+// Faz 1.1: index.html'deki tüm yerel CSS/JS varlıkları sw.js ILK listesiyle birebir eşleşmeli.
+const swIlkEslesme = swText.match(/const ILK = (\[[\s\S]*?\]);/);
+assert.ok(swIlkEslesme, 'sw.js içinde ILK precache dizisi bulunamadı');
+const swIlk = JSON.parse(swIlkEslesme[1]);
+assert.equal(new Set(swIlk).size, swIlk.length, 'sw.js ILK listesinde yinelenen dosya olmamalı');
+
+const htmlYerelVarliklar = new Set([
+  ...[...indexText.matchAll(/<link[^>]+href=["'](css\/[^"']+)["']/gi)].map((m) => m[1]),
+  ...[...indexText.matchAll(/<script[^>]+src=["'](js\/[^"']+)["']/gi)].map((m) => m[1])
+]);
+assert.ok(htmlYerelVarliklar.size > 0, 'index.html yerel CSS/JS varlıkları okunamadı');
+
+for (const varlik of htmlYerelVarliklar) {
+  assert.ok(swIlk.includes(varlik), `sw.js ILK precache listesinde eksik varlık: ${varlik}`);
+  assert.match(varlik, /\?v=[^&\s]+$/, `index.html yerel varlığı sürüm sorgusu (?v=) taşımalı: ${varlik}`);
+}
+for (const varlik of swIlk) {
+  if (/^(?:js|css)\//.test(varlik)) {
+    assert.ok(htmlYerelVarliklar.has(varlik), `sw.js ILK listesinde index.html ile uyuşmayan eski/fazla varlık: ${varlik}`);
+  }
+}
+console.log(`Precache sync: PASS (${htmlYerelVarliklar.size} yerel CSS/JS varlığı sw.js ile birebir eşleşiyor)`);
